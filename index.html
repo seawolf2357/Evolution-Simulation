@@ -1,65 +1,8 @@
-// Feature to detect when we've completed the course
-            function checkCourseCompletion() {
-                const bestCar = getBestCar();
-                
-                if (bestCar && bestCar.checkpointIndex === track.checkpoints.length) {
-                    // Launch a bunch of celebratory confetti!
-                    createConfetti(100, canvas.width/2, canvas.height/2);
-                    setTimeout(() => createConfetti(50, canvas.width/4, canvas.height/2), 300);
-                    setTimeout(() => createConfetti(50, 3*canvas.width/4, canvas.height/2), 600);
-                    
-                    // Show victory message
-                    const message = document.createElement('div');
-                    message.style.position = 'absolute';
-                    message.style.top = '50%';
-                    message.style.left = '50%';
-                    message.style.transform = 'translate(-50%, -50%)';
-                    message.style.background = 'rgba(16, 185, 129, 0.9)';
-                    message.style.color = 'white';
-                    message.style.padding = '20px';
-                    message.style.borderRadius = '10px';
-                    message.style.fontSize = '24px';
-                    message.style.fontWeight = 'bold';
-                    message.style.boxShadow = '0 4px 6px rgba(0, 0, 0, 0.1)';
-                    message.style.zIndex = '1000';
-                    message.style.textAlign = 'center';
-                    message.innerHTML = `
-                        <div>🏆 Course Completed! 🏆</div>
-                        <div style="font-size: 16px; margin-top: 10px;">
-                            Generations: ${generation}<br>
-                            Fitness: ${Math.round(bestCar.fitness * 1000)}
-                        </div>
-                        <button id="continueBtn" style="
-                            background-color: white;
-                            color: #10b981;
-                            border: none;
-                            padding: 8px 16px;
-                            border-radius: 5px;
-                            margin-top: 15px;
-                            cursor: pointer;
-                            font-weight: bold;">
-                            Continue Training
-                        </button>
-                    `;
-                    
-                    document.body.appendChild(message);
-                    
-                    // Pause simulation
-                    isRunning = false;
-                    cancelAnimationFrame(animationId);
-                    
-                    // Event listener for the continue button
-                    document.getElementById('continueBtn').addEventListener('click', () => {
-                        document.body.removeChild(message);
-                        isRunning = true;
-                        lastUpdateTime = performance.now();
-                        animate();
-                    });
-                }
-            }<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Driving Simulation</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
@@ -320,7 +263,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>🏎️ AI Driving Simulation</h1>
+        <h1><i class="fas fa-car-side"></i> AI Driving Simulation</h1>
         
         <canvas id="simulationCanvas" width="800" height="500"></canvas>
         
@@ -401,6 +344,28 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // Add roundRect polyfill for browsers that don't support it
+            if (!CanvasRenderingContext2D.prototype.roundRect) {
+                CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+                    if (typeof radius === 'undefined') {
+                        radius = 5;
+                    }
+                    
+                    this.beginPath();
+                    this.moveTo(x + radius, y);
+                    this.lineTo(x + width - radius, y);
+                    this.arcTo(x + width, y, x + width, y + radius, radius);
+                    this.lineTo(x + width, y + height - radius);
+                    this.arcTo(x + width, y + height, x + width - radius, y + height, radius);
+                    this.lineTo(x + radius, y + height);
+                    this.arcTo(x, y + height, x, y + height - radius, radius);
+                    this.lineTo(x, y + radius);
+                    this.arcTo(x, y, x + radius, y, radius);
+                    this.closePath();
+                    return this;
+                };
+            }
+            
             // Canvas 설정
             const canvas = document.getElementById('simulationCanvas');
             const ctx = canvas.getContext('2d');
@@ -790,10 +755,8 @@
                         // Draw fancy car for the best performer
                         ctx.fillStyle = 'rgba(220, 38, 38, 0.9)';
                         
-                        // Main body
-                        ctx.beginPath();
-                        ctx.roundRect(-6, -10, 12, 20, 2);
-                        ctx.fill();
+                        // Main body - using rectangles instead of roundRect to avoid issues
+                        ctx.fillRect(-6, -10, 12, 20);
                         
                         // Wheels
                         ctx.fillStyle = '#000';
@@ -804,9 +767,7 @@
                         
                         // Windshield
                         ctx.fillStyle = '#60a5fa';
-                        ctx.beginPath();
-                        ctx.roundRect(-4, -8, 8, 6, 1);
-                        ctx.fill();
+                        ctx.fillRect(-4, -8, 8, 6);
                         
                         // Draw a small crown on top
                         ctx.fillStyle = '#facc15';
@@ -822,10 +783,8 @@
                         // Regular car
                         ctx.fillStyle = this.color;
                         
-                        // Main body
-                        ctx.beginPath();
-                        ctx.roundRect(-6, -10, 12, 20, 2);
-                        ctx.fill();
+                        // Main body - using rectangles 
+                        ctx.fillRect(-6, -10, 12, 20);
                         
                         // Wheels (simple)
                         ctx.fillStyle = '#000';
@@ -1236,40 +1195,20 @@
                 return false;
             }
             
-            // 시뮬레이션 상태
-            let cars = [];
-            let animationId;
-            
-            // 시뮬레이션 초기화
-            function init() {
-                // 무작위 트랙 생성
-                track.generateRandomTrack();
-                
-                // 초기 인구 생성
-                cars = [];
-                for (let i = 0; i < populationSize; i++) {
-                    cars.push(new Car());
-                }
-                
-                // 통계 초기화
-                generation = 0;
-                generationCount.textContent = generation;
-                populationCount.textContent = populationSize;
-                
-                // 시뮬레이션 시작
-                isRunning = true;
-                lastUpdateTime = performance.now();
-                init();
-            }
-            
-            // 결과 업데이트 속도 제한 (매 프레임마다 하지 않고 10프레임마다 한 번씩)
-            let updateFrameCount = 0;
-            
-            // Confetti particle system
+            // Reduce maximum number of confetti particles
+            const MAX_CONFETTI = 300;
             const confetti = [];
             
             function createConfetti(count, x, y) {
-                for (let i = 0; i < count; i++) {
+                // Limit the number of particles to prevent performance issues
+                if (confetti.length > MAX_CONFETTI) {
+                    // Remove older particles if we exceed the limit
+                    confetti.splice(0, count);
+                }
+                
+                const actualCount = Math.min(count, 50); // Limit particles per burst
+                
+                for (let i = 0; i < actualCount; i++) {
                     confetti.push({
                         x: x,
                         y: y,
@@ -1316,6 +1255,101 @@
                 }
                 ctx.globalAlpha = 1;
             }
+            
+            function checkCourseCompletion() {
+                const bestCar = getBestCar();
+                
+                // Prevent function from firing multiple times for the same completion
+                if (bestCar && bestCar.checkpointIndex === track.checkpoints.length && !window.courseCompleted) {
+                    // Set a flag to prevent multiple triggers
+                    window.courseCompleted = true;
+                    
+                    // Launch a moderate amount of celebratory confetti
+                    createConfetti(50, canvas.width/2, canvas.height/2);
+                    
+                    // Use setTimeout for additional confetti bursts to spread them out
+                    setTimeout(() => createConfetti(25, canvas.width/4, canvas.height/2), 300);
+                    setTimeout(() => createConfetti(25, 3*canvas.width/4, canvas.height/2), 600);
+                    
+                    // Show victory message
+                    const message = document.createElement('div');
+                    message.style.position = 'absolute';
+                    message.style.top = '50%';
+                    message.style.left = '50%';
+                    message.style.transform = 'translate(-50%, -50%)';
+                    message.style.background = 'rgba(16, 185, 129, 0.9)';
+                    message.style.color = 'white';
+                    message.style.padding = '20px';
+                    message.style.borderRadius = '10px';
+                    message.style.fontSize = '24px';
+                    message.style.fontWeight = 'bold';
+                    message.style.boxShadow = '0 4px 6px rgba(0, 0, 0, 0.1)';
+                    message.style.zIndex = '1000';
+                    message.style.textAlign = 'center';
+                    message.innerHTML = `
+                        <div><i class="fas fa-trophy"></i> Course Completed! <i class="fas fa-trophy"></i></div>
+                        <div style="font-size: 16px; margin-top: 10px;">
+                            Generations: ${generation}<br>
+                            Fitness: ${Math.round(bestCar.fitness * 1000)}
+                        </div>
+                        <button id="continueBtn" style="
+                            background-color: white;
+                            color: #10b981;
+                            border: none;
+                            padding: 8px 16px;
+                            border-radius: 5px;
+                            margin-top: 15px;
+                            cursor: pointer;
+                            font-weight: bold;">
+                            Continue Training
+                        </button>
+                    `;
+                    
+                    document.body.appendChild(message);
+                    
+                    // Pause simulation
+                    isRunning = false;
+                    cancelAnimationFrame(animationId);
+                    
+                    // Event listener for the continue button
+                    document.getElementById('continueBtn').addEventListener('click', () => {
+                        document.body.removeChild(message);
+                        isRunning = true;
+                        window.courseCompleted = false; // Reset the completion flag
+                        lastUpdateTime = performance.now();
+                        animate();
+                    });
+                }
+            }
+            
+            // 시뮬레이션 상태
+            let cars = [];
+            let animationId;
+            
+            // 시뮬레이션 초기화
+            function init() {
+                // 무작위 트랙 생성
+                track.generateRandomTrack();
+                
+                // 초기 인구 생성
+                cars = [];
+                for (let i = 0; i < populationSize; i++) {
+                    cars.push(new Car());
+                }
+                
+                // 통계 초기화
+                generation = 0;
+                generationCount.textContent = generation;
+                populationCount.textContent = populationSize;
+                
+                // 시뮬레이션 시작
+                isRunning = true;
+                lastUpdateTime = performance.now();
+                animate(); // Fix: Changed from init() to animate()
+            }
+            
+            // 결과 업데이트 속도 제한 (매 프레임마다 하지 않고 10프레임마다 한 번씩)
+            let updateFrameCount = 0;
             
             // 주요 애니메이션 루프
             function animate(currentTime = 0) {
@@ -1371,11 +1405,14 @@
                     nextGeneration();
                 }
                 
-                // 최고 자동차 강조 표시
+                // 최고 자동차 강조 표시 및 코스 완료 확인
                 const bestCar = getBestCar();
                 if (bestCar) {
                     bestCar.isBest = true;
                     bestCar.color = 'rgba(220, 38, 38, 0.9)';
+                    
+                    // Check if the best car has completed the course
+                    checkCourseCompletion();
                 }
             }
             
